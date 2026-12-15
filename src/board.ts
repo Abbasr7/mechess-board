@@ -84,7 +84,7 @@ interface Machine {
   state: MachineState;
   dragging?: Square;
   selected?: Square;
-  promo?: { from: Square; to: Square; color: Color; premove: boolean };
+  promo?: { from: Square; to: Square; color: Color };
   markStart?: Square;
   hideHover: boolean;
 }
@@ -1290,7 +1290,7 @@ export class ChessBoard {
   private openPromotion(from: Square, res: Resolved): void {
     const color = this.pieceAt(from)!.color;
     this.m.dragging = from;
-    this.m.promo = { from, to: res.to, color, premove: res.premove };
+    this.m.promo = { from, to: res.to, color };
     this.renderer.dragPiece(from, undefined, res.to);
     this.setState('promotion');
     this.renderer.openPromotionWindow(
@@ -1306,13 +1306,20 @@ export class ChessBoard {
 
   private finishPromotion(piece: PromotionType): void {
     const promo = this.m.promo;
-    if (!promo) return;
+    if (!promo || this.m.state !== 'promotion') return;
+    // The opponent may have moved while the picker was open. Recheck both
+    // legality and whose turn it is before deciding whether to queue.
+    const res = this.resolveUserMove(promo.from, promo.to);
+    if (!res?.needsPromotion || this.displayPieces().get(promo.from)?.color !== promo.color) {
+      this.cancelPromotion();
+      return;
+    }
     this.renderer.dropPiece(promo.to);
     this.renderer.closePromotionWindow();
     this.m.dragging = undefined;
     this.m.promo = undefined;
     this.setState('idle');
-    this.commit({ premove: promo.premove, from: promo.from, to: promo.to, needsPromotion: true }, piece, { animate: false, fromDrop: true });
+    this.commit(res, piece, { animate: false, fromDrop: true });
     this.refreshOverlays();
   }
 

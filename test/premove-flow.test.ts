@@ -134,6 +134,31 @@ describe('premoves', () => {
     expect(piecesBySquare(h).h1).toBeUndefined();
   });
 
+  it('plays the promotion immediately if the turn changed while choosing a piece', () => {
+    h = setup();
+    h.board.load('7k/4P3/8/8/8/8/8/K7 b - - 0 1');
+    h.drag('e7', 'e8');
+    h.board.move('h8h7');
+    h.board.el.querySelector('.promotion-piece.wq')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(h.board.getPremoves()).toHaveLength(0);
+    expect(h.board.getLastMove()).toMatchObject({ from: 'e7', to: 'e8', promotion: 'q' });
+    expect(piecesBySquare(h).e8).toBe('wq');
+    expect(h.events.filter(e => e.type === 'move')).toHaveLength(2);
+  });
+
+  it('cancels a promotion blocked while choosing and allows another move', () => {
+    h = setup();
+    h.board.load('1r5k/4P3/8/8/8/8/8/K7 b - - 0 1');
+    h.drag('e7', 'e8');
+    h.board.move('b8e8');
+    h.board.el.querySelector('.promotion-piece.wq')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(h.board.getPremoves()).toHaveLength(0);
+    expect(piecesBySquare(h).e7).toBe('wp');
+    expect(piecesBySquare(h).e8).toBe('br');
+    h.drag('a1', 'b1');
+    expect(h.board.getLastMove()).toMatchObject({ from: 'a1', to: 'b1' });
+  });
+
   it('promotion premoves go through the promotion window', () => {
     h = setup();
     h.board.load('r3k3/4P3/8/8/8/8/8/4K3 b - - 0 1');
